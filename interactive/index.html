@@ -21,7 +21,8 @@ main{max-width:1240px;margin:auto;padding:8px 20px 24px;display:grid;grid-templa
 #map{height:min(78vh,820px);min-height:460px;background:var(--sea);border:1px solid var(--line);border-radius:6px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+@media(max-width:600px){.seg button{padding:0 8px;font-size:14px}}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg button:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
 aside{display:flex;flex-direction:column;gap:16px}
@@ -31,8 +32,13 @@ aside{display:flex;flex-direction:column;gap:16px}
 .bars div{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.6em;align-items:center;gap:8px;font-size:14px;margin:4px 0}
 .bars i{display:block;height:10px;background:#338ced;border-radius:0 4px 4px 0}
 .bars b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
-.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute)}
-.legend span{display:flex;align-items:center;gap:5px}.legend s{width:14px;height:14px;border-radius:2px;display:inline-block;outline:1px solid #8a96a366}
+.legend{background:color-mix(in srgb,var(--bg) 92%,transparent);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.35;box-shadow:0 1px 4px #0002}
+.legend b{display:block;font-weight:500;margin-bottom:4px}
+.legend div{display:flex;align-items:center;gap:7px;margin:2px 0;white-space:nowrap}
+.legend s{width:18px;height:13px;border-radius:2px;flex:none;outline:1px solid #8a96a366}
+.legend hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.legend .rg{width:18px;border-top:2px dashed var(--ink);flex:none}
+@media(max-width:600px){.legend{font-size:12px;padding:6px 8px}.legend s{width:14px;height:11px}}
 .dot{width:12px;height:12px;border-radius:50%;background:#111418;border:2px solid #fff;outline:1px solid #8a96a3;display:inline-block}
 .ring{stroke:var(--ink)}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -58,7 +64,6 @@ footer a{color:inherit}
 <div class="seg" role="group" aria-label="距離圈"><button data-km="10" aria-pressed="false">10 km</button><button data-km="20" aria-pressed="false">20 km</button><button data-km="30" aria-pressed="true">30 km</button><button data-km="40" aria-pressed="false">40 km</button><button data-km="50" aria-pressed="false">50 km</button><button data-km="0" aria-pressed="false">不顯示</button></div>
 </div>
 <div style="position:relative"><div id="map" role="img" aria-label="臺灣鄉鎮市區人口密度與專責醫院位置地圖"></div><div id="load">載入地圖資料中…</div></div>
-<div class="legend" id="legend" style="margin-top:10px"></div>
 </section>
 <aside>
 <div class="card">
@@ -89,16 +94,21 @@ const fmt=n=>Math.round(n).toLocaleString("zh-TW");
 const col=d=>{let i=0;while(i<BR.length&&d>=BR[i])i++;return RAMP[i]};
 let mode="total",km=30,towns=[],layer,rings,sel,RG={};
 const $=id=>document.getElementById(id);
-$("legend").innerHTML=RAMP.map((c,i)=>`<span><s style="background:${c}"></s>${LB[i]}</span>`).join("")+'<span>人／km²</span><span><i class="dot"></i>專責醫院</span>';
 
 const map=L.map("map",{zoomSnap:0.25,attributionControl:false,minZoom:6}).fitBounds([[21.85,119.9],[25.35,122.05]]);
+const lg=L.control({position:"bottomright"});
+lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");
+  d.innerHTML='<b id="lg-t">人口密度（人／km²）</b>'+RAMP.map((c,i)=>`<div><s style="background:${c}"></s>${LB[i]}</div>`).reverse().join("")+
+   '<hr><div><i class="dot"></i>職業傷病診治專責醫院</div><div id="lg-ring"><span class="rg"></span><span id="lg-km">30 km 範圍（直線）</span></div>';
+  L.DomEvent.disableClickPropagation(d);return d};
+lg.addTo(map);
 const style=f=>({fillColor:col(f.properties[mode==="total"?"d_total":"d_work"]),fillOpacity:1,color:"#ffffff",weight:0.5});
 rings=L.layerGroup().addTo(map);
 const hosp=L.layerGroup();
 H.forEach(h=>L.circleMarker([h[3],h[4]],{radius:7,color:"#fff",weight:2,fillColor:"#111418",fillOpacity:1})
   .bindTooltip(`<b>${esc(h[0])}</b><br>${esc(h[1])}<br>${esc(h[2])}`).addTo(hosp));
 
-function drawRings(){rings.clearLayers();if(km&&RG[km])L.geoJSON(RG[km],{style:{className:"ring",weight:1.6,dashArray:"5 4",fill:false},interactive:false}).addTo(rings)}
+function drawRings(){const r=document.getElementById("lg-ring");if(r){r.style.display=km?"":"none";$("lg-km").textContent=`${km} km 範圍（直線）`}rings.clearLayers();if(km&&RG[km])L.geoJSON(RG[km],{style:{className:"ring",weight:1.6,dashArray:"5 4",fill:false},interactive:false}).addTo(rings)}
 
 function info(p){
   const d=mode==="total"?p.d_total:p.d_work;
@@ -122,7 +132,7 @@ function stats(){
     .map(t=>`<tr><td>${esc(t.county+t.town)}</td><td class="n">${fmt(t[k])}</td><td class="n">${(+t.dist).toFixed(1)} km</td><td>${esc(t.nearest)}</td></tr>`).join("");
 }
 
-function setMode(m){mode=m;$("b-total").setAttribute("aria-pressed",m==="total");$("b-work").setAttribute("aria-pressed",m==="work");if(layer)layer.setStyle(style);if(sel)info(sel);stats()}
+function setMode(m){mode=m;$("lg-t").textContent=m==="total"?"人口密度（人／km²）":"15–64 歲人口密度（人／km²）";$("b-total").setAttribute("aria-pressed",m==="total");$("b-work").setAttribute("aria-pressed",m==="work");if(layer)layer.setStyle(style);if(sel)info(sel);stats()}
 $("b-total").onclick=()=>setMode("total");$("b-work").onclick=()=>setMode("work");
 document.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{km=+b.dataset.km;document.querySelectorAll("[data-km]").forEach(x=>x.setAttribute("aria-pressed",x===b));drawRings();stats()});
 
