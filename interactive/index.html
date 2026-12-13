@@ -49,13 +49,13 @@ footer a{color:inherit}
 <body>
 <header>
 <h1 id="headline">九成以上人口住在專責醫院 30 公里內，宜蘭、臺東與離島落在圈外</h1>
-<p class="lede">各鄉鎮市區人口密度，疊上勞動部認可的 19 家職業傷病診治專責醫院。切換全人口或 15–64 歲勞動年齡人口，調整距離圈，點選鄉鎮可看數字。</p>
+<p class="lede">各鄉鎮市區人口密度，疊上勞動部認可的 19 家職業傷病診治專責醫院。切換全人口或 15–64 歲勞動年齡人口，以 10 公里為單位調整距離圈，點選鄉鎮可看數字。</p>
 </header>
 <main>
 <section>
 <div class="ctl">
 <div class="seg" role="group" aria-label="人口種類"><button id="b-total" aria-pressed="true">全人口</button><button id="b-work" aria-pressed="false">勞動年齡 15–64 歲</button></div>
-<div class="seg" role="group" aria-label="距離圈"><button data-km="15" aria-pressed="false">15 km</button><button data-km="30" aria-pressed="true">30 km</button><button data-km="50" aria-pressed="false">50 km</button><button data-km="0" aria-pressed="false">不顯示</button></div>
+<div class="seg" role="group" aria-label="距離圈"><button data-km="10" aria-pressed="false">10 km</button><button data-km="20" aria-pressed="false">20 km</button><button data-km="30" aria-pressed="true">30 km</button><button data-km="40" aria-pressed="false">40 km</button><button data-km="50" aria-pressed="false">50 km</button><button data-km="0" aria-pressed="false">不顯示</button></div>
 </div>
 <div style="position:relative"><div id="map" role="img" aria-label="臺灣鄉鎮市區人口密度與專責醫院位置地圖"></div><div id="load">載入地圖資料中…</div></div>
 <div class="legend" id="legend" style="margin-top:10px"></div>
@@ -115,7 +115,7 @@ function stats(){
   const r=km||30;
   $("share-big").textContent=(sh(r)*100).toFixed(1)+"%";
   $("share-sub").textContent=`住在 ${r} km 內；圈外約 ${fmt(T*(1-sh(r)))} 人（共 ${fmt(T)} 人）`;
-  $("bars").innerHTML=[15,30,50,80].map(x=>{const v=sh(x)*100;return `<div><span>≤ ${x} km</span><i style="width:${v}%"></i><b>${v.toFixed(1)}%</b></div>`}).join("");
+  $("bars").innerHTML=[10,20,30,40,50,60,70,80].map(x=>{const v=sh(x)*100;return `<div><span>≤ ${x} km</span><i style="width:${v}%"></i><b>${v.toFixed(1)}%</b></div>`}).join("");
   $("gap-title").textContent=`${r} km 圈外、${who}較多的鄉鎮市區`;
   $("gap-col").textContent=mode==="total"?"人口":"15–64 歲";
   $("gap").innerHTML=towns.filter(t=>t.dist>r).sort((a,b)=>b[k]-a[k]).slice(0,10)

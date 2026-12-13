@@ -100,7 +100,7 @@ assert len(towns) == len(pop) == 368, (len(towns), len(pop))
 
 T = sum(t["total"] for t in towns); W = sum(t["work"] for t in towns)
 def share(key, km): return sum(t[key] for t in towns if t["dist"] <= km) / (T if key == "total" else W)
-BANDS = [15, 30, 50, 80]
+BANDS = [10, 20, 30, 40, 50, 60, 70, 80]
 summary = {km: (share("total", km), share("work", km)) for km in BANDS}
 
 # ---------- 輸出鄉鎮表 ----------
@@ -124,7 +124,7 @@ gj = gj.replace(".0000000", "")
 (OUT / "towns_density.geojson").write_text(gj, encoding="utf-8")
 # 互動版：各距離圈的聯集外框（避免 19 個圓重疊）
 ring_out = {}
-for km in (15, 30, 50):
+for km in (10, 20, 30, 40, 50):
     u = unary_union([transform(to_ll, h.buffer(km * 1000, 64)) for h in hosp_tm]).simplify(0.001)
     ring_out[str(km)] = mapping(u)
 (OUT / "rings.json").write_text(json.dumps(ring_out, separators=(",", ":")), encoding="utf-8")
