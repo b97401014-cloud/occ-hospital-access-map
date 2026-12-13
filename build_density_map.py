@@ -79,6 +79,17 @@ to_ll = Transformer.from_crs(3826, 4326, always_xy=True).transform
 
 hosp_tm = [Point(to_tm(lo, la)) for (_, _, _, _, la, lo, _) in H]
 
+# 縣市界：只取兩個不同縣市共用的 arc（內陸界線），海岸線不重複加粗
+arc_owner = {}
+def _walk(x, cid):
+    if isinstance(x, int):
+        arc_owner.setdefault(x if x >= 0 else ~x, set()).add(cid)
+    else:
+        for y in x: _walk(y, cid)
+for g in topo["objects"]["counties"]["geometries"]:
+    _walk(g["arcs"], g["properties"]["COUNTYCODE"])
+county_lines = [arcs[i] for i, o in sorted(arc_owner.items()) if len(o) >= 2]
+
 towns = []
 for g in topo["objects"]["towns"]["geometries"]:
     p = g["properties"]
@@ -127,6 +138,9 @@ ring_out = {}
 for km in (10, 20, 30, 40, 50):
     u = unary_union([transform(to_ll, h.buffer(km * 1000, 64)) for h in hosp_tm]).simplify(0.001)
     ring_out[str(km)] = mapping(u)
+(OUT / "counties.json").write_text(json.dumps({"type": "Feature", "properties": {},
+    "geometry": {"type": "MultiLineString", "coordinates": [[[round(x, 5), round(y, 5)] for x, y in ln] for ln in county_lines]}},
+    separators=(",", ":")), encoding="utf-8")
 (OUT / "rings.json").write_text(json.dumps(ring_out, separators=(",", ":")), encoding="utf-8")
 (OUT / "summary.json").write_text(json.dumps({
     "ym": YM, "total": T, "work": W,
@@ -179,6 +193,10 @@ def render(key, title, subtitle, fname):
             draw_polys(a, t["geom"], facecolor=col, edgecolor="white", linewidth=0.25, zorder=2)
         counties = unary_union([t["geom"] for t in towns if True])  # 外框
         draw_polys(a, counties, facecolor="none", edgecolor="#8a96a3", linewidth=0.5, zorder=3)
+        for ln in county_lines:  # 粗體縣市界：白邊襯底 + 深色線
+            xs, ys = zip(*ln)
+            a.plot(xs, ys, color="white", lw=2.6, solid_capstyle="round", zorder=3.1)
+            a.plot(xs, ys, color="#22272e", lw=1.25, solid_capstyle="round", zorder=3.2)
         draw_polys(a, rings_union, facecolor="none", edgecolor=RING_C, linewidth=1.1, linestyle=(0, (4, 2.5)), zorder=4, alpha=0.85)
         for (_, _, _, _, la, lo, _) in H:
             a.plot(lo, la, marker="o", markersize=7.5, color=HOSP_C, markeredgecolor="white", markeredgewidth=1.6, zorder=6)
@@ -246,6 +264,7 @@ render("d_work", "勞動年齡人口密度與職業傷病診治專責醫院分�
 import shutil
 shutil.copy(OUT / "towns_density.geojson", HERE / "interactive" / "towns.json")
 shutil.copy(OUT / "rings.json", HERE / "interactive" / "rings.json")
+shutil.copy(OUT / "counties.json", HERE / "interactive" / "counties.json")
 
 print("總人口", T, "15-64", W)
 for km in BANDS: print(f"≤{km}km  total {summary[km][0]*100:.1f}%  work {summary[km][1]*100:.1f}%")

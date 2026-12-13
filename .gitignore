@@ -7,3 +7,4 @@ output/rings.json
 venv/
 __pycache__/
 .DS_Store
+output/counties.json
