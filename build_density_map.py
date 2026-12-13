@@ -89,6 +89,9 @@ def _walk(x, cid):
 for g in topo["objects"]["counties"]["geometries"]:
     _walk(g["arcs"], g["properties"]["COUNTYCODE"])
 county_lines = [arcs[i] for i, o in sorted(arc_owner.items()) if len(o) >= 2]
+# 臺灣（含離島）外圍邊界：只屬於一個縣市的 arc 就是海岸線
+coast_lines = [arcs[i] for i, o in sorted(arc_owner.items()) if len(o) == 1]
+COAST_C, COAST_W = "#14181c", 1.5
 
 towns = []
 for g in topo["objects"]["towns"]["geometries"]:
@@ -138,8 +141,10 @@ ring_out = {}
 for km in (10, 20, 30, 40, 50):
     u = unary_union([transform(to_ll, h.buffer(km * 1000, 64)) for h in hosp_tm]).simplify(0.001)
     ring_out[str(km)] = mapping(u)
-(OUT / "counties.json").write_text(json.dumps({"type": "Feature", "properties": {},
-    "geometry": {"type": "MultiLineString", "coordinates": [[[round(x, 5), round(y, 5)] for x, y in ln] for ln in county_lines]}},
+mls = lambda lines: {"type": "MultiLineString", "coordinates": [[[round(x, 5), round(y, 5)] for x, y in ln] for ln in lines]}
+(OUT / "counties.json").write_text(json.dumps({"type": "FeatureCollection", "features": [
+    {"type": "Feature", "properties": {"kind": "county"}, "geometry": mls(county_lines)},
+    {"type": "Feature", "properties": {"kind": "coast"}, "geometry": mls(coast_lines)}]},
     separators=(",", ":")), encoding="utf-8")
 (OUT / "rings.json").write_text(json.dumps(ring_out, separators=(",", ":")), encoding="utf-8")
 (OUT / "summary.json").write_text(json.dumps({
@@ -191,8 +196,9 @@ def render(key, title, subtitle, fname):
         for t in towns:
             col = RAMP[int(np.searchsorted(BREAKS, t[key], side="right") - 1)]
             draw_polys(a, t["geom"], facecolor=col, edgecolor="white", linewidth=0.25, zorder=2)
-        counties = unary_union([t["geom"] for t in towns if True])  # 外框
-        draw_polys(a, counties, facecolor="none", edgecolor="#8a96a3", linewidth=0.5, zorder=3)
+        for ln in coast_lines:  # 粗體臺灣外圍邊界
+            xs, ys = zip(*ln)
+            a.plot(xs, ys, color=COAST_C, lw=COAST_W, solid_joinstyle="round", zorder=3.3)
         for ln in county_lines:  # 粗體縣市界：白邊襯底 + 深色線
             xs, ys = zip(*ln)
             a.plot(xs, ys, color="white", lw=2.6, solid_capstyle="round", zorder=3.1)
@@ -223,6 +229,10 @@ def render(key, title, subtitle, fname):
             if t["county"] == name:
                 col = RAMP[int(np.searchsorted(BREAKS, t[key], side="right") - 1)]
                 draw_polys(ia, t["geom"], facecolor=col, edgecolor="white", linewidth=0.3)
+        for ln in coast_lines:
+            xs, ys = zip(*ln)
+            if xl[0] - 0.1 < min(xs) < xl[1] + 0.1 and yl[0] - 0.1 < min(ys) < yl[1] + 0.1:
+                ia.plot(xs, ys, color=COAST_C, lw=1.2, solid_joinstyle="round", zorder=3)
         ct = [t for t in towns if t["county"] == name]
         wd = sum(t["dist"] * t["total"] for t in ct) / sum(t["total"] for t in ct)
         ia.set_title(f"{name}：距最近專責醫院約 {wd:.0f} km", fontsize=8, color=MUTED, pad=3)
@@ -237,15 +247,17 @@ def render(key, title, subtitle, fname):
                      frameon=False, fontsize=9, title_fontsize=9.5, alignment="left", handlelength=1.6, handleheight=1.1)
     leg.get_title().set_color(INK)
     leg2 = fig.legend(handles=[Line2D([], [], marker="o", lw=0, color=HOSP_C, markeredgecolor="white", markersize=8, label="職業傷病診治專責醫院（19 家）"),
+                               Line2D([], [], color=COAST_C, lw=COAST_W, label="臺灣邊界（含離島）"),
+                               Line2D([], [], color="#22272e", lw=1.25, label="縣市界"),
                                Line2D([], [], color=RING_C, lw=1.1, linestyle=(0, (4, 2.5)), label=f"距專責醫院 {RING_KM} 公里範圍（直線）")],
-                      loc="lower left", bbox_to_anchor=(0.735, 0.305), frameon=False, fontsize=9)
+                      loc="lower left", bbox_to_anchor=(0.735, 0.285), frameon=False, fontsize=9)
 
     # 可近性摘要
     which = 0 if key == "d_total" else 1
     lines = [f"{'人口' if which == 0 else '15–64 歲人口'}距最近專責醫院（直線）"]
     for km in BANDS:
         lines.append(f"  ≤ {km:>2} km：{summary[km][which] * 100:5.1f}%")
-    fig.text(0.75, 0.29, "\n".join(lines), fontsize=9.5, color=INK, va="top", linespacing=1.55, family="Heiti TC")
+    fig.text(0.75, 0.27, "\n".join(lines), fontsize=9.5, color=INK, va="top", linespacing=1.55, family="Heiti TC")
 
     fig.text(0.04, 0.035,
              f"資料：內政部戶政司 村里單一年齡人口（民國 115 年 11 月，戶籍人口）；鄉鎮市區界線：內政部國土測繪中心；"

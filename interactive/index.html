@@ -37,12 +37,13 @@ aside{display:flex;flex-direction:column;gap:16px}
 .legend div{display:flex;align-items:center;gap:7px;margin:2px 0;white-space:nowrap}
 .legend s{width:18px;height:13px;border-radius:2px;flex:none;outline:1px solid #8a96a366}
 .legend hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.legend .cs{width:18px;border-top:3px solid light-dark(#14181c,#f5f7f9);flex:none}
 .legend .ct{width:18px;border-top:2.5px solid light-dark(#22272e,#eef1f4);flex:none}
 .legend .rg{width:18px;border-top:2px dashed var(--ink);flex:none}
 @media(max-width:600px){.legend{font-size:12px;padding:6px 8px}.legend s{width:14px;height:11px}}
 .dot{width:12px;height:12px;border-radius:50%;background:#111418;border:2px solid #fff;outline:1px solid #8a96a3;display:inline-block}
 .ring{stroke:var(--ink)}
-.cty{stroke:light-dark(#22272e,#eef1f4);stroke-opacity:1}.cty-halo{stroke:light-dark(#ffffff,#121416);stroke-opacity:.85}
+.cty{stroke:light-dark(#22272e,#eef1f4);stroke-opacity:1}.coast{stroke:light-dark(#14181c,#f5f7f9);stroke-opacity:1}.cty-halo{stroke:light-dark(#ffffff,#121416);stroke-opacity:.85}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 th{font-weight:500;color:var(--mute)}
 #info{min-height:6.5em;font-size:15px}#info .muted{color:var(--mute)}
@@ -101,7 +102,7 @@ const map=L.map("map",{zoomSnap:0.25,attributionControl:false,minZoom:6}).fitBou
 const lg=L.control({position:"bottomright"});
 lg.onAdd=()=>{const d=L.DomUtil.create("div","legend");
   d.innerHTML='<b id="lg-t">人口密度（人／km²）</b>'+RAMP.map((c,i)=>`<div><s style="background:${c}"></s>${LB[i]}</div>`).reverse().join("")+
-   '<hr><div><span class="ct"></span>縣市界</div><div><i class="dot"></i>職業傷病診治專責醫院</div><div id="lg-ring"><span class="rg"></span><span id="lg-km">30 km 範圍（直線）</span></div>';
+   '<hr><div><span class="cs"></span>臺灣邊界（含離島）</div><div><span class="ct"></span>縣市界</div><div><i class="dot"></i>職業傷病診治專責醫院</div><div id="lg-ring"><span class="rg"></span><span id="lg-km">30 km 範圍（直線）</span></div>';
   L.DomEvent.disableClickPropagation(d);return d};
 lg.addTo(map);
 const style=f=>({fillColor:col(f.properties[mode==="total"?"d_total":"d_work"]),fillOpacity:1,color:"#ffffff",weight:0.5});
@@ -151,8 +152,10 @@ document.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{km=+b.dataset.k
       l.on("click",()=>{sel=f.properties;info(sel)});
       l.on("mouseover",()=>l.setStyle({weight:2,color:"#14181c"}));l.on("mouseout",()=>layer.resetStyle(l));
     }}).addTo(map);
-    L.geoJSON(CT,{style:{className:"cty-halo",weight:3.6,lineCap:"round"},interactive:false}).addTo(map);
-    L.geoJSON(CT,{style:{className:"cty",weight:1.8,lineCap:"round"},interactive:false}).addTo(map);
+    const CC={type:"FeatureCollection",features:CT.features.filter(f=>f.properties.kind==="county")};
+    L.geoJSON(CC,{style:{className:"cty-halo",weight:3.6,lineCap:"round"},interactive:false}).addTo(map);
+    L.geoJSON(CC,{style:{className:"cty",weight:1.8,lineCap:"round"},interactive:false}).addTo(map);
+    L.geoJSON(CT.features.find(f=>f.properties.kind==="coast"),{style:{className:"coast",weight:2.2,lineJoin:"round"},interactive:false}).addTo(map);
     drawRings();hosp.addTo(map);stats();$("load").remove();
   }catch(e){$("load").textContent="地圖資料載入失敗，請重新整理。"}
 })();
