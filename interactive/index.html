@@ -141,10 +141,13 @@ document.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{km=+b.dataset.k
 
 (async()=>{
   try{
-    const res=await fetch("towns.json");const rd=res.body.getReader();let got=0,parts=[];
+    const get=u=>fetch(u,{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r});
+    const res=await get("towns.json");const rd=res.body.getReader();let got=0,parts=[];
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$("load").textContent=`載入地圖資料中… ${(got/1048576).toFixed(1)} MB`}
-    RG=await (await fetch("rings.json")).json();
-    const CT=await (await fetch("counties.json")).json();
+    RG=await (await get("rings.json")).json();
+    const CT=await (await get("counties.json")).json();
+    const CF=CT.type==="FeatureCollection"?CT.features:[CT];
+    const kind=f=>(f.properties||{}).kind;
     const gj=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
     towns=gj.features.map(f=>f.properties);
     layer=L.geoJSON(gj,{style,onEachFeature:(f,l)=>{
@@ -152,12 +155,13 @@ document.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{km=+b.dataset.k
       l.on("click",()=>{sel=f.properties;info(sel)});
       l.on("mouseover",()=>l.setStyle({weight:2,color:"#14181c"}));l.on("mouseout",()=>layer.resetStyle(l));
     }}).addTo(map);
-    const CC={type:"FeatureCollection",features:CT.features.filter(f=>f.properties.kind==="county")};
+    const CC={type:"FeatureCollection",features:CF.filter(f=>kind(f)!=="coast")};
     L.geoJSON(CC,{style:{className:"cty-halo",weight:3.6,lineCap:"round"},interactive:false}).addTo(map);
     L.geoJSON(CC,{style:{className:"cty",weight:1.8,lineCap:"round"},interactive:false}).addTo(map);
-    L.geoJSON(CT.features.find(f=>f.properties.kind==="coast"),{style:{className:"coast",weight:2.2,lineJoin:"round"},interactive:false}).addTo(map);
+    const CO=CF.filter(f=>kind(f)==="coast");
+    if(CO.length)L.geoJSON({type:"FeatureCollection",features:CO},{style:{className:"coast",weight:2.2,lineJoin:"round"},interactive:false}).addTo(map);
     drawRings();hosp.addTo(map);stats();$("load").remove();
-  }catch(e){$("load").textContent="地圖資料載入失敗，請重新整理。"}
+  }catch(e){console.error(e);const l=$("load");if(l)l.textContent="地圖資料載入失敗，請重新整理頁面。"}
 })();
 }
 </script>
