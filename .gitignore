@@ -1,0 +1,9 @@
+# 原始人口資料（約 38 MB），用 fetch_data.sh 下載
+data/ris_*.json
+# 與 interactive/ 重複的中間檔
+output/towns_density.geojson
+output/rings.json
+.venv/
+venv/
+__pycache__/
+.DS_Store

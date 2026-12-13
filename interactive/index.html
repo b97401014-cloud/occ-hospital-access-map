@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>職業傷病專責醫院可近性地圖</title>
+<meta name="claude:search" content="互動地圖：臺灣各鄉鎮市區人口密度面量圖，疊上 19 家職業傷病診治專責醫院位置與距離圈。可切換全人口或 15–64 歲勞動年齡人口，調整距離半徑，查看範圍內人口比例與距離較遠的鄉鎮清單。類似醫療資源可近性分析圖、人口密度地圖。">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--panel:light-dark(#eef1f4,#1c2024);--ink:light-dark(#14181c,#eef1f4);--mute:light-dark(#59636e,#9aa5b1);--line:light-dark(#d5dbe0,#2c3238);--acc:#e8590c;--sea:light-dark(#f7f9fb,#0d0f11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Inter Tight",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px 20px 8px;max-width:1240px;margin:auto}
+h1{font:700 clamp(24px,3.6vw,38px)/1.12 "Noto Sans TC",sans-serif;margin:0 0 6px}
+.lede{color:var(--mute);margin:0;max-width:70ch}
+main{max-width:1240px;margin:auto;padding:8px 20px 24px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#map{height:min(78vh,820px);min-height:460px;background:var(--sea);border:1px solid var(--line);border-radius:6px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+aside{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border-radius:6px;padding:16px}
+.card h2{font-size:16px;margin:0 0 10px}
+.big{font:600 clamp(40px,5vw,56px)/1 "Inter Tight",sans-serif;color:var(--acc)}
+.bars div{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.6em;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+.bars i{display:block;height:10px;background:#338ced;border-radius:0 4px 4px 0}
+.bars b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:5px}.legend s{width:14px;height:14px;border-radius:2px;display:inline-block;outline:1px solid #8a96a366}
+.dot{width:12px;height:12px;border-radius:50%;background:#111418;border:2px solid #fff;outline:1px solid #8a96a3;display:inline-block}
+.ring{stroke:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--mute)}
+#info{min-height:6.5em;font-size:15px}#info .muted{color:var(--mute)}
+footer{max-width:1240px;margin:auto;padding:0 20px 28px;font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+.leaflet-container{font:inherit;background:var(--sea)}
+.leaflet-tooltip{font-size:13px}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);z-index:500;pointer-events:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<h1 id="headline">九成以上人口住在專責醫院 30 公里內，宜蘭、臺東與離島落在圈外</h1>
+<p class="lede">各鄉鎮市區人口密度，疊上勞動部認可的 19 家職業傷病診治專責醫院。切換全人口或 15–64 歲勞動年齡人口，調整距離圈，點選鄉鎮可看數字。</p>
+</header>
+<main>
+<section>
+<div class="ctl">
+<div class="seg" role="group" aria-label="人口種類"><button id="b-total" aria-pressed="true">全人口</button><button id="b-work" aria-pressed="false">勞動年齡 15–64 歲</button></div>
+<div class="seg" role="group" aria-label="距離圈"><button data-km="15" aria-pressed="false">15 km</button><button data-km="30" aria-pressed="true">30 km</button><button data-km="50" aria-pressed="false">50 km</button><button data-km="0" aria-pressed="false">不顯示</button></div>
+</div>
+<div style="position:relative"><div id="map" role="img" aria-label="臺灣鄉鎮市區人口密度與專責醫院位置地圖"></div><div id="load">載入地圖資料中…</div></div>
+<div class="legend" id="legend" style="margin-top:10px"></div>
+</section>
+<aside>
+<div class="card">
+<h2 id="share-title">人口距最近專責醫院（直線）</h2>
+<div class="big" id="share-big">—</div>
+<div style="color:var(--mute);font-size:14px;margin:4px 0 10px" id="share-sub"></div>
+<div class="bars" id="bars"></div>
+</div>
+<div class="card"><h2>點選的鄉鎮市區</h2><div id="info"><span class="muted">在地圖上點一個鄉鎮市區。</span></div></div>
+<div class="card">
+<h2 id="gap-title">距離圈外、人口較多的鄉鎮市區</h2>
+<table class="stack"><thead><tr><th>鄉鎮市區</th><th class="n" id="gap-col">人口</th><th class="n">直線距離</th><th>最近專責醫院</th></tr></thead><tbody id="gap"></tbody></table>
+</div>
+</aside>
+</main>
+<footer>
+資料：內政部戶政司 村里單一年齡人口（民國 115 年 11 月，戶籍人口，<a href="https://www.ris.gov.tw/app/portal/346">開放資料 ODRP014</a>）；鄉鎮市區界線：內政部國土測繪中心（taiwan-atlas 2021）；醫院名單：<a href="https://www.mol.gov.tw/1607/1632/1633/100053/post">勞動部 2026-11-06 新聞稿</a>，地址依行政院公報 2026-11-12。
+面積以 TWD97 投影計算。距離為鄉鎮市區中心點到最近專責醫院的直線距離，不是車程；中央山脈與雪山山脈兩側（如宜蘭、臺東）的實際交通時間會比直線距離顯示的更長。勞動年齡人口以 15–64 歲戶籍人口代表，不是實際就業人口，也不是工作地點。
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const H=[["臺大醫院","國立臺灣大學醫學院附設醫院","臺北市中正區常德街1號",25.042,121.5169],["臺北榮總","臺北榮民總醫院","臺北市北投區石牌路二段322號5樓",25.12101,121.51973],["林口長庚","長庚醫療財團法人林口長庚紀念醫院","桃園市龜山區復興街5號",25.06079,121.36715],["部立桃園醫院","衛生福利部桃園醫院","桃園市桃園區中山路1492號",24.97789,121.2681],["新竹臺大分院","國立臺灣大學醫學院附設醫院新竹臺大分院新竹醫院","新竹市經國路一段442巷25號",24.81637,120.98007],["童綜合醫院","童綜合醫療社團法人童綜合醫院","臺中市梧棲區臺灣大道八段699號",24.24772,120.54307],["臺中榮總","臺中榮民總醫院","臺中市西屯區臺灣大道四段1650號",24.18455,120.60476],["中國附醫","中國醫藥大學附設醫院","臺中市北區育德路2號",24.15402,120.68335],["中山附醫","中山醫學大學附設醫院","臺中市南區建國北路一段110號",24.12157,120.65014],["彰化基督教醫院","彰化基督教醫療財團法人彰化基督教醫院","彰化縣彰化市南校街135號",24.07153,120.54407],["臺大雲林分院","國立臺灣大學醫學院附設醫院雲林分院","雲林縣虎尾鎮學府路95號",23.73479,120.4264],["聖馬爾定醫院","天主教中華聖母修女會醫療財團法人天主教聖馬爾定醫院","嘉義市東區大雅路二段565號",23.47577,120.46745],["成大醫院","國立成功大學醫學院附設醫院","臺南市北區勝利路138號",23.00206,120.21974],["奇美醫院","奇美醫療財團法人奇美醫院","臺南市永康區中華路901號",23.0207,120.2213],["高雄榮總","高雄榮民總醫院","高雄市左營區大中一路386號",22.67938,120.32353],["高醫附醫","財團法人私立高雄醫學大學附設中和紀念醫院","高雄市三民區自由一路100號",22.64638,120.30954],["高雄長庚","長庚醫療財團法人高雄長庚紀念醫院","高雄市鳥松區大埤路123號",22.64886,120.3549],["小港醫院","高雄市立小港醫院（委託財團法人私立高雄醫學大學經營）","高雄市小港區山明路482號",22.56751,120.36341],["花蓮慈濟","佛教慈濟醫療財團法人花蓮慈濟醫院","花蓮縣花蓮市中央路三段707號",23.99557,121.59238]];
+const BR=[100,300,1000,3000,10000,20000],RAMP=["#f0f6fc","#9ec6ee","#4f90dc","#d0451f","#a8196a","#552a9e","#1f0f45"];
+const LB=["< 100","100–300","300–1,000","1,000–3,000","3,000–10,000","10,000–20,000","≥ 20,000"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Math.round(n).toLocaleString("zh-TW");
+const col=d=>{let i=0;while(i<BR.length&&d>=BR[i])i++;return RAMP[i]};
+let mode="total",km=30,towns=[],layer,rings,sel,RG={};
+const $=id=>document.getElementById(id);
+$("legend").innerHTML=RAMP.map((c,i)=>`<span><s style="background:${c}"></s>${LB[i]}</span>`).join("")+'<span>人／km²</span><span><i class="dot"></i>專責醫院</span>';
+
+const map=L.map("map",{zoomSnap:0.25,attributionControl:false,minZoom:6}).fitBounds([[21.85,119.9],[25.35,122.05]]);
+const style=f=>({fillColor:col(f.properties[mode==="total"?"d_total":"d_work"]),fillOpacity:1,color:"#ffffff",weight:0.5});
+rings=L.layerGroup().addTo(map);
+const hosp=L.layerGroup();
+H.forEach(h=>L.circleMarker([h[3],h[4]],{radius:7,color:"#fff",weight:2,fillColor:"#111418",fillOpacity:1})
+  .bindTooltip(`<b>${esc(h[0])}</b><br>${esc(h[1])}<br>${esc(h[2])}`).addTo(hosp));
+
+function drawRings(){rings.clearLayers();if(km&&RG[km])L.geoJSON(RG[km],{style:{className:"ring",weight:1.6,dashArray:"5 4",fill:false},interactive:false}).addTo(rings)}
+
+function info(p){
+  const d=mode==="total"?p.d_total:p.d_work;
+  $("info").innerHTML=`<b>${esc(p.county+p.town)}</b><br>總人口 ${fmt(p.total)} 人；15–64 歲 ${fmt(p.work)} 人（${(p.work/p.total*100).toFixed(1)}%）<br>
+  ${mode==="total"?"人口密度":"勞動年齡人口密度"} <b>${fmt(d)}</b> 人／km²（面積 ${p.area} km²）<br>
+  最近專責醫院：<b>${esc(p.nearest)}</b>，直線 ${(+p.dist).toFixed(1)} km`;
+}
+
+function stats(){
+  const k=mode==="total"?"total":"work",T=towns.reduce((s,t)=>s+t[k],0);
+  const sh=r=>towns.reduce((s,t)=>s+(t.dist<=r?t[k]:0),0)/T;
+  const who=mode==="total"?"人口":"15–64 歲人口";
+  $("share-title").textContent=`${who}距最近專責醫院（直線）`;
+  const r=km||30;
+  $("share-big").textContent=(sh(r)*100).toFixed(1)+"%";
+  $("share-sub").textContent=`住在 ${r} km 內；圈外約 ${fmt(T*(1-sh(r)))} 人（共 ${fmt(T)} 人）`;
+  $("bars").innerHTML=[15,30,50,80].map(x=>{const v=sh(x)*100;return `<div><span>≤ ${x} km</span><i style="width:${v}%"></i><b>${v.toFixed(1)}%</b></div>`}).join("");
+  $("gap-title").textContent=`${r} km 圈外、${who}較多的鄉鎮市區`;
+  $("gap-col").textContent=mode==="total"?"人口":"15–64 歲";
+  $("gap").innerHTML=towns.filter(t=>t.dist>r).sort((a,b)=>b[k]-a[k]).slice(0,10)
+    .map(t=>`<tr><td>${esc(t.county+t.town)}</td><td class="n">${fmt(t[k])}</td><td class="n">${(+t.dist).toFixed(1)} km</td><td>${esc(t.nearest)}</td></tr>`).join("");
+}
+
+function setMode(m){mode=m;$("b-total").setAttribute("aria-pressed",m==="total");$("b-work").setAttribute("aria-pressed",m==="work");if(layer)layer.setStyle(style);if(sel)info(sel);stats()}
+$("b-total").onclick=()=>setMode("total");$("b-work").onclick=()=>setMode("work");
+document.querySelectorAll("[data-km]").forEach(b=>b.onclick=()=>{km=+b.dataset.km;document.querySelectorAll("[data-km]").forEach(x=>x.setAttribute("aria-pressed",x===b));drawRings();stats()});
+
+(async()=>{
+  try{
+    const res=await fetch("towns.json");const rd=res.body.getReader();let got=0,parts=[];
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$("load").textContent=`載入地圖資料中… ${(got/1048576).toFixed(1)} MB`}
+    RG=await (await fetch("rings.json")).json();
+    const gj=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+    towns=gj.features.map(f=>f.properties);
+    layer=L.geoJSON(gj,{style,onEachFeature:(f,l)=>{
+      l.bindTooltip(()=>`${esc(f.properties.county+f.properties.town)}：${fmt(f.properties[mode==="total"?"d_total":"d_work"])} 人／km²`,{sticky:true});
+      l.on("click",()=>{sel=f.properties;info(sel)});
+      l.on("mouseover",()=>l.setStyle({weight:2,color:"#14181c"}));l.on("mouseout",()=>layer.resetStyle(l));
+    }}).addTo(map);
+    drawRings();hosp.addTo(map);stats();$("load").remove();
+  }catch(e){$("load").textContent="地圖資料載入失敗，請重新整理。"}
+})();
+}
+</script>
+</body>
+</html>
